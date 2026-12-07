@@ -2,8 +2,8 @@
 /**
  * Plugin Name:       Short Slugs
  * Plugin URI:        https://github.com/kellychoffman/short-slugs
- * Description:       Suggests a shorter URL slug in the block editor when your headline would make a very long one.
- * Version:           0.5.0
+ * Description:       Warns you in the block editor when your headline would make a very long URL slug.
+ * Version:           0.6.0
  * Requires at least: 6.6
  * Requires PHP:      7.4
  * Author:            Kelly Hoffman
@@ -15,22 +15,21 @@
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Load the suggestion panel in the block editor.
+ * Load the long-slug warning in the block editor.
  */
 function short_slugs_enqueue_editor_assets() {
 	$url = plugin_dir_url( __FILE__ ) . 'assets/';
 
-	wp_enqueue_script( 'short-slugs-suggest', $url . 'suggest.js', array(), '0.5.0', true );
 	wp_enqueue_script(
 		'short-slugs-editor',
 		$url . 'editor.js',
-		array( 'short-slugs-suggest', 'wp-components', 'wp-data', 'wp-editor', 'wp-element', 'wp-i18n', 'wp-plugins', 'wp-url' ),
-		'0.5.0',
+		array( 'wp-components', 'wp-data', 'wp-editor', 'wp-element', 'wp-i18n', 'wp-plugins', 'wp-url' ),
+		'0.6.0',
 		true
 	);
 
 	/**
-	 * Filters the slug length, in characters, above which a shorter one is suggested.
+	 * Filters the slug length, in characters, above which a warning is shown.
 	 *
 	 * @param int $max_length Default 30.
 	 */
@@ -41,8 +40,6 @@ function short_slugs_enqueue_editor_assets() {
 		'window.shortSlugsSettings = ' . wp_json_encode(
 			array(
 				'maxLength' => max( 10, $max_length ),
-				// The filler-word list is English only. Other languages are trimmed at word breaks.
-				'english'   => 0 === strpos( get_locale(), 'en' ),
 			)
 		) . ';',
 		'before'

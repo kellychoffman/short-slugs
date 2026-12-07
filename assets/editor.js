@@ -1,16 +1,16 @@
 /**
  * A warning icon after the sidebar's Slug label, which opens WordPress's own
- * slug popover. Shorter options are added to that popover and to the
- * pre-publish check.
+ * slug popover. The warning is added to that popover and to the pre-publish
+ * check.
  */
 ( function ( wp ) {
 	const { createElement: el, createPortal, useEffect, useState, Fragment } = wp.element;
 	const { Button } = wp.components;
-	const { useSelect, useDispatch } = wp.data;
+	const { useSelect } = wp.data;
 	const { PluginPrePublishPanel, store: editorStore } = wp.editor;
 	const { __, sprintf } = wp.i18n;
 	const { safeDecodeURIComponent } = wp.url;
-	const { maxLength, english } = window.shortSlugsSettings;
+	const { maxLength } = window.shortSlugsSettings;
 
 	// Changing the URL of a live post breaks links to it, so leave those alone.
 	const LIVE = [ 'publish', 'private' ];
@@ -73,16 +73,12 @@
 	}
 
 	function ShortSlugs() {
-		// What the slug field held before a new slug was applied here.
-		const [ applied, setApplied ] = useState( null );
-		const { editPost } = useDispatch( editorStore );
 		const { label, toggle, popover } = useSlugElements();
 
-		const { slug, ownSlug, relevant } = useSelect( ( select ) => {
+		const { slug, relevant } = useSelect( ( select ) => {
 			const editor = select( editorStore );
 			return {
 				slug: safeDecodeURIComponent( editor.getEditedPostSlug() || '' ).toString(),
-				ownSlug: editor.getEditedPostAttribute( 'slug' ) || '',
 				relevant:
 					editor.isPermalinkEditable() &&
 					!! editor.getEditedPostAttribute( 'title' ) &&
@@ -90,82 +86,23 @@
 			};
 		}, [] );
 
-		const suggestions = relevant ? window.shortSlugs.suggestSlugs( slug, { maxLength, english } ) : [];
-		const tooLong = suggestions.length > 0;
+		const length = Array.from( slug ).length;
 
-		if ( ! relevant ) {
+		if ( ! relevant || length <= maxLength ) {
 			return null;
 		}
 
-		const justApplied = applied && applied.to === ownSlug;
-
-		const apply = ( next ) => {
-			setApplied( { from: ownSlug, to: next } );
-			editPost( { slug: next } );
-		};
-
-		const length = Array.from( slug ).length;
-
-		let body = null;
-		if ( tooLong ) {
-			body = el(
-				Fragment,
-				null,
-				el(
-					'p',
-					null,
-					sprintf(
-						/* translators: 1: current slug length. 2: recommended maximum. */
-						__( 'This slug is %1$d characters, which makes a long URL. Try %2$d or fewer.', 'short-slugs' ),
-						length,
-						maxLength
-					)
-				),
-				el( 'p', null, el( 'strong', null, __( 'Pick a shorter one:', 'short-slugs' ) ) ),
-				el(
-					'div',
-					{ style: { display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '8px' } },
-					suggestions.map( ( suggestion ) =>
-						el(
-							Button,
-							{
-								key: suggestion,
-								variant: 'secondary',
-								__next40pxDefaultSize: true,
-								style: { height: 'auto', minHeight: '40px', textAlign: 'left', wordBreak: 'break-word' },
-								onClick: () => apply( suggestion ),
-							},
-							suggestion
-						)
-					)
-				)
-			);
-		} else if ( justApplied ) {
-			body = el(
-				Fragment,
-				null,
-				el( 'p', null, __( 'Slug shortened to:', 'short-slugs' ), ' ', el( 'code', null, slug ) ),
-				el(
-					Button,
-					{
-						variant: 'link',
-						onClick: () => {
-							editPost( { slug: applied.from } );
-							setApplied( null );
-						},
-					},
-					__( 'Undo', 'short-slugs' )
-				)
-			);
-		}
-
-		const title = __( 'Shorter slug', 'short-slugs' );
+		const warning = sprintf(
+			/* translators: 1: current slug length. 2: recommended maximum. */
+			__( 'This slug is %1$d characters, which makes a long URL. Try %2$d or fewer.', 'short-slugs' ),
+			length,
+			maxLength
+		);
 
 		return el(
 			Fragment,
 			null,
-			tooLong &&
-				label &&
+			label &&
 				createPortal(
 					el( Button, {
 						icon: cautionIcon,
@@ -177,8 +114,13 @@
 					} ),
 					label
 				),
-			popover && body && createPortal( el( 'div', { style: { marginTop: '16px' } }, body ), popover ),
-			body && el( PluginPrePublishPanel, { title, initialOpen: true }, body )
+			popover && createPortal( el( 'p', { style: { marginTop: '16px' } }, warning ), popover ),
+			el(
+				PluginPrePublishPanel,
+				{ title: __( 'Long slug', 'short-slugs' ), initialOpen: true },
+				el( 'p', null, warning ),
+				el( 'p', null, __( 'To change it, close this panel and edit the slug in the post settings.', 'short-slugs' ) )
+			)
 		);
 	}
 
