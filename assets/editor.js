@@ -1,38 +1,54 @@
 /**
- * A warning icon beside the sidebar's Slug label, which opens a dialog with
- * shorter options. The pre-publish check shows the same options.
+ * A warning icon beside the sidebar's Slug label, which opens WordPress's own
+ * slug popover. Shorter options are added to that popover and to the
+ * pre-publish check.
  */
 ( function ( wp ) {
 	const { createElement: el, createPortal, useEffect, useState, Fragment } = wp.element;
-	const { Button, Modal, TextControl } = wp.components;
+	const { Button } = wp.components;
 	const { useSelect, useDispatch } = wp.data;
 	const { PluginPrePublishPanel, store: editorStore } = wp.editor;
 	const { __, sprintf } = wp.i18n;
-	const { cleanForSlug, safeDecodeURIComponent } = wp.url;
+	const { safeDecodeURIComponent } = wp.url;
 	const { maxLength, english } = window.shortSlugsSettings;
 
 	// Changing the URL of a live post breaks links to it, so leave those alone.
 	const LIVE = [ 'publish', 'private' ];
 
-	// Core has no slot beside the Slug label, so find it in the page. The row is
-	// identified by its link button because the label text is translated.
-	function useSlugLabel() {
-		const [ label, setLabel ] = useState( null );
+	// Core has no slot beside the Slug label or inside the slug popover, so find
+	// both in the page. The row is identified by its link button because the
+	// label text is translated.
+	function useSlugElements() {
+		const [ row, setRow ] = useState( { label: null, toggle: null } );
+		const [ popover, setPopover ] = useState( null );
+		// Our own container, kept at the end of core's popover while it is open.
+		const [ host ] = useState( () => {
+			const node = document.createElement( 'div' );
+			node.className = 'short-slugs';
+			return node;
+		} );
 
 		useEffect( () => {
 			const find = () => {
 				const toggle = document.querySelector( '.editor-post-url__panel-toggle' );
-				const row = toggle && toggle.closest( '.editor-post-panel__row' );
-				setLabel( row ? row.querySelector( '.editor-post-panel__row-label' ) : null );
+				const wrapper = toggle && toggle.closest( '.editor-post-panel__row' );
+				const label = wrapper ? wrapper.querySelector( '.editor-post-panel__row-label' ) : null;
+				setRow( ( old ) => ( old.label === label && old.toggle === toggle ? old : { label, toggle } ) );
+
+				const form = document.querySelector( '.editor-post-url' );
+				if ( form && host.parentNode !== form ) {
+					form.appendChild( host );
+				}
+				setPopover( form ? host : null );
 			};
-			// The sidebar can be closed and reopened at any time.
+			// The sidebar and popover can be closed and reopened at any time.
 			const observer = new window.MutationObserver( find );
 			observer.observe( document.body, { childList: true, subtree: true } );
 			find();
 			return () => observer.disconnect();
-		}, [] );
+		}, [ host ] );
 
-		return label;
+		return { ...row, popover };
 	}
 
 	const warningIcon = el(
@@ -45,10 +61,8 @@
 	function ShortSlugs() {
 		// What the slug field held before a new slug was applied here.
 		const [ applied, setApplied ] = useState( null );
-		const [ isOpen, setOpen ] = useState( false );
-		const [ custom, setCustom ] = useState( '' );
 		const { editPost } = useDispatch( editorStore );
-		const label = useSlugLabel();
+		const { label, toggle, popover } = useSlugElements();
 
 		const { slug, ownSlug, relevant } = useSelect( ( select ) => {
 			const editor = select( editorStore );
@@ -72,12 +86,10 @@
 
 		const apply = ( next ) => {
 			setApplied( { from: ownSlug, to: next } );
-			setCustom( '' );
 			editPost( { slug: next } );
 		};
 
 		const length = Array.from( slug ).length;
-		const customSlug = cleanForSlug( custom );
 
 		let body = null;
 		if ( tooLong ) {
@@ -94,7 +106,6 @@
 						maxLength
 					)
 				),
-				el( 'p', null, el( 'code', { style: { wordBreak: 'break-all' } }, slug ) ),
 				el( 'p', null, el( 'strong', null, __( 'Pick a shorter one:', 'short-slugs' ) ) ),
 				el(
 					'div',
@@ -111,36 +122,6 @@
 							},
 							suggestion
 						)
-					)
-				),
-				el(
-					'form',
-					{
-						style: { marginTop: '16px' },
-						onSubmit: ( event ) => {
-							event.preventDefault();
-							if ( customSlug ) {
-								apply( customSlug );
-							}
-						},
-					},
-					el( TextControl, {
-						label: __( 'Or write your own', 'short-slugs' ),
-						value: custom,
-						onChange: setCustom,
-						__next40pxDefaultSize: true,
-						__nextHasNoMarginBottom: true,
-					} ),
-					el(
-						Button,
-						{
-							type: 'submit',
-							variant: 'primary',
-							disabled: ! customSlug,
-							__next40pxDefaultSize: true,
-							style: { marginTop: '8px' },
-						},
-						__( 'Use this slug', 'short-slugs' )
 					)
 				)
 			);
@@ -177,13 +158,11 @@
 						label: __( 'This slug is long', 'short-slugs' ),
 						'aria-haspopup': 'dialog',
 						style: { marginLeft: '4px', verticalAlign: 'middle' },
-						onClick: () => setOpen( true ),
+						onClick: () => toggle.click(),
 					} ),
 					label
 				),
-			isOpen &&
-				body &&
-				el( Modal, { title, size: 'small', onRequestClose: () => setOpen( false ) }, body ),
+			popover && body && createPortal( el( 'div', { style: { marginTop: '16px' } }, body ), popover ),
 			body && el( PluginPrePublishPanel, { title, initialOpen: true }, body )
 		);
 	}
