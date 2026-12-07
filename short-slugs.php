@@ -3,7 +3,7 @@
  * Plugin Name:       Short Slugs
  * Plugin URI:        https://github.com/kellychoffman/short-slugs
  * Description:       Suggests a shorter URL slug in the block editor when your headline would make a very long one.
- * Version:           0.3.0
+ * Version:           0.4.0
  * Requires at least: 6.6
  * Requires PHP:      7.4
  * Author:            Kelly Hoffman
@@ -20,12 +20,12 @@ defined( 'ABSPATH' ) || exit;
 function short_slugs_enqueue_editor_assets() {
 	$url = plugin_dir_url( __FILE__ ) . 'assets/';
 
-	wp_enqueue_script( 'short-slugs-suggest', $url . 'suggest.js', array(), '0.3.0', true );
+	wp_enqueue_script( 'short-slugs-suggest', $url . 'suggest.js', array(), '0.4.0', true );
 	wp_enqueue_script(
 		'short-slugs-editor',
 		$url . 'editor.js',
 		array( 'short-slugs-suggest', 'wp-components', 'wp-data', 'wp-editor', 'wp-element', 'wp-i18n', 'wp-plugins', 'wp-url' ),
-		'0.3.0',
+		'0.4.0',
 		true
 	);
 

@@ -1,7 +1,7 @@
 /**
- * A warning icon beside the sidebar's Slug label, which opens WordPress's own
- * slug popover. Shorter options are added to that popover and to the
- * pre-publish check.
+ * A warning icon in front of the sidebar's slug, inside WordPress's own slug
+ * button. Shorter options are added to the popover that button opens and to
+ * the pre-publish check.
  */
 ( function ( wp ) {
 	const { createElement: el, createPortal, useEffect, useState, Fragment } = wp.element;
@@ -15,11 +15,14 @@
 	// Changing the URL of a live post breaks links to it, so leave those alone.
 	const LIVE = [ 'publish', 'private' ];
 
-	// Core has no slot beside the Slug label or inside the slug popover, so find
-	// both in the page. The row is identified by its link button because the
-	// label text is translated.
+	// "caution" from @wordpress/icons (GPL-2.0-or-later). WordPress does not load
+	// that package as a script plugins can use, so the SVG is copied here.
+	const CAUTION =
+		'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" style="fill:none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" focusable="false"><path d="M12 8L12 13M12 14.5L12 16M4.75 12C4.75 7.99593 7.99594 4.75 12 4.75C16.0041 4.75 19.25 7.99594 19.25 12C19.25 16.0041 16.0041 19.25 12 19.25C7.99594 19.25 4.75 16.0041 4.75 12Z" stroke-linejoin="round"/></svg>';
+
+	// Core has no slot in the slug row or its popover, so find both in the page.
 	function useSlugElements() {
-		const [ row, setRow ] = useState( { label: null, toggle: null } );
+		const [ toggle, setToggle ] = useState( null );
 		const [ popover, setPopover ] = useState( null );
 		// Our own container, kept at the end of core's popover while it is open.
 		const [ host ] = useState( () => {
@@ -30,10 +33,7 @@
 
 		useEffect( () => {
 			const find = () => {
-				const toggle = document.querySelector( '.editor-post-url__panel-toggle' );
-				const wrapper = toggle && toggle.closest( '.editor-post-panel__row' );
-				const label = wrapper ? wrapper.querySelector( '.editor-post-panel__row-label' ) : null;
-				setRow( ( old ) => ( old.label === label && old.toggle === toggle ? old : { label, toggle } ) );
+				setToggle( document.querySelector( '.editor-post-url__panel-toggle' ) );
 
 				const form = document.querySelector( '.editor-post-url' );
 				if ( form && host.parentNode !== form ) {
@@ -48,21 +48,48 @@
 			return () => observer.disconnect();
 		}, [ host ] );
 
-		return { ...row, popover };
+		return { toggle, popover };
 	}
 
-	const warningIcon = el(
-		'svg',
-		{ width: 16, height: 16, viewBox: '0 0 16 16', 'aria-hidden': true, focusable: false },
-		el( 'circle', { cx: 8, cy: 8, r: 8, fill: '#f0b849' } ),
-		el( 'path', { d: 'M7 3.5h2v6H7zM7 11h2v2H7z', fill: '#1e1e1e' } )
-	);
+	// Puts the icon in front of the slug, inside core's button, the way the
+	// Status button shows an icon before "Draft". It is plain DOM rather than a
+	// portal so that clicking it still reaches the button's own click handler.
+	function useSlugIcon( toggle, show ) {
+		useEffect( () => {
+			if ( ! toggle || ! show ) {
+				return;
+			}
+			const message = __( 'This slug is long', 'short-slugs' );
+			const icon = document.createElement( 'span' );
+			icon.className = 'short-slugs-icon';
+			icon.title = message;
+			icon.style.cssText = 'display:inline-flex;flex:none;align-self:flex-start;margin:-4px 4px -4px -4px;color:#f0b849';
+			icon.innerHTML = CAUTION;
+
+			// Core replaces the button's contents when the slug changes.
+			const place = () => {
+				if ( icon.parentNode !== toggle ) {
+					toggle.prepend( icon );
+				}
+			};
+			const observer = new window.MutationObserver( place );
+			observer.observe( toggle, { childList: true } );
+			place();
+			toggle.setAttribute( 'aria-description', message );
+
+			return () => {
+				observer.disconnect();
+				icon.remove();
+				toggle.removeAttribute( 'aria-description' );
+			};
+		}, [ toggle, show ] );
+	}
 
 	function ShortSlugs() {
 		// What the slug field held before a new slug was applied here.
 		const [ applied, setApplied ] = useState( null );
 		const { editPost } = useDispatch( editorStore );
-		const { label, toggle, popover } = useSlugElements();
+		const { toggle, popover } = useSlugElements();
 
 		const { slug, ownSlug, relevant } = useSelect( ( select ) => {
 			const editor = select( editorStore );
@@ -76,12 +103,14 @@
 			};
 		}, [] );
 
+		const suggestions = relevant ? window.shortSlugs.suggestSlugs( slug, { maxLength, english } ) : [];
+		const tooLong = suggestions.length > 0;
+		useSlugIcon( toggle, tooLong );
+
 		if ( ! relevant ) {
 			return null;
 		}
 
-		const suggestions = window.shortSlugs.suggestSlugs( slug, { maxLength, english } );
-		const tooLong = suggestions.length > 0;
 		const justApplied = applied && applied.to === ownSlug;
 
 		const apply = ( next ) => {
@@ -149,19 +178,6 @@
 		return el(
 			Fragment,
 			null,
-			tooLong &&
-				label &&
-				createPortal(
-					el( Button, {
-						icon: warningIcon,
-						size: 'small',
-						label: __( 'This slug is long', 'short-slugs' ),
-						'aria-haspopup': 'dialog',
-						style: { marginLeft: '4px', verticalAlign: 'middle' },
-						onClick: () => toggle.click(),
-					} ),
-					label
-				),
 			popover && body && createPortal( el( 'div', { style: { marginTop: '16px' } }, body ), popover ),
 			body && el( PluginPrePublishPanel, { title, initialOpen: true }, body )
 		);
