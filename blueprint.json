@@ -15,7 +15,7 @@
 		},
 		{
 			"step": "runPHP",
-			"code": "<?php require '/wordpress/wp-load.php'; update_option( 'permalink_structure', '/%year%/%monthnum%/%day%/%postname%/' ); flush_rewrite_rules(); wp_insert_post( array( 'import_id' => 100, 'post_title' => 'Yo is back to remind us of a time when the internet was fun', 'post_status' => 'draft', 'post_content' => '<!-- wp:paragraph --><p>Click the yellow ! beside Slug in the post sidebar to see the warning.</p><!-- /wp:paragraph -->' ) );"
+			"code": "<?php require '/wordpress/wp-load.php'; update_option( 'permalink_structure', '/%year%/%monthnum%/%day%/%postname%/' ); flush_rewrite_rules(); wp_insert_post( array( 'import_id' => 100, 'post_title' => 'Yo is back to remind us of a time when the internet was fun', 'post_status' => 'draft', 'post_content' => '<!-- wp:paragraph --><p>Click the slug marked with a ! in the post sidebar to see the warning.</p><!-- /wp:paragraph -->' ) );"
 		}
 	]
 }

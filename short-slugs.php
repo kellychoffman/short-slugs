@@ -3,7 +3,7 @@
  * Plugin Name:       Short Slugs
  * Plugin URI:        https://github.com/kellychoffman/short-slugs
  * Description:       Warns you in the block editor when your headline would make a very long URL slug.
- * Version:           0.6.0
+ * Version:           0.7.0
  * Requires at least: 6.6
  * Requires PHP:      7.4
  * Author:            Kelly Hoffman
@@ -23,8 +23,8 @@ function short_slugs_enqueue_editor_assets() {
 	wp_enqueue_script(
 		'short-slugs-editor',
 		$url . 'editor.js',
-		array( 'wp-components', 'wp-data', 'wp-editor', 'wp-element', 'wp-i18n', 'wp-plugins', 'wp-url' ),
-		'0.6.0',
+		array( 'wp-data', 'wp-editor', 'wp-element', 'wp-i18n', 'wp-plugins', 'wp-url' ),
+		'0.7.0',
 		true
 	);
 

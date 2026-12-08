@@ -12,7 +12,7 @@ Short Slugs warns you while you're still drafting, so you can trim it before any
 
 ## How it works
 
-- When a draft's slug is longer than 30 characters, a yellow **!** appears beside the **Slug** label in the post sidebar. Click it to open WordPress's own slug popover, which now includes the warning. Edit the slug there as usual.
+- When a draft's slug is longer than 30 characters, a **!** icon appears before the slug in the post sidebar. Click the slug to open WordPress's own slug popover, which now includes the warning. Edit the slug there as usual.
 - The same warning shows in a **Long slug** panel in the pre-publish check.
 - Published and private posts are left alone, so you aren't nudged into breaking existing links.
 
