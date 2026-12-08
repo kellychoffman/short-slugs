@@ -17,12 +17,13 @@
 	// "caution" from @wordpress/icons (GPL-2.0-or-later). WordPress does not load
 	// that package as a script plugins can use, so the SVG is copied here.
 	const cautionIcon =
-		'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#1e1e1e" stroke-width="1.5">' +
+		'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="1.5">' +
 		'<path stroke-linejoin="round" d="M12 8L12 13M12 14.5L12 16M4.75 12C4.75 7.99593 7.99594 4.75 12 4.75C16.0041 4.75 19.25 7.99594 19.25 12C19.25 16.0041 16.0041 19.25 12 19.25C7.99594 19.25 4.75 16.0041 4.75 12Z"/></svg>';
 
 	// The icon is drawn with CSS because React replaces the button's contents when
-	// the slug changes. The popover box takes the colors of WordPress's warning
+	// the slug changes. It is a mask, so it takes the text color. The popover box takes the colors of WordPress's warning
 	// notice, with fallbacks for versions without these design tokens.
+	const iconUrl = `url('data:image/svg+xml,${ encodeURIComponent( cautionIcon ) }')`;
 	const warningStyles = `
 		.editor-post-panel__row button.components-button.editor-post-url__panel-toggle[data-short-slugs-long]::before {
 			content: "";
@@ -31,15 +32,20 @@
 			width: 24px;
 			height: 24px;
 			margin: -4px 0 -4px -4px;
-			background: url('data:image/svg+xml,${ encodeURIComponent( cautionIcon ) }') center / contain no-repeat;
+			background-color: currentColor;
+			-webkit-mask: ${ iconUrl } center / contain no-repeat;
+			mask: ${ iconUrl } center / contain no-repeat;
 		}
 		.short-slugs .short-slugs-warning {
 			background: var(--wpds-color-background-surface-warning-weak, #fef8ee);
 			border: 1px solid var(--wpds-color-stroke-surface-warning, #f0b849);
 			border-radius: 8px;
 			color: var(--wpds-color-foreground-content-warning, #1e1e1e);
-			margin: 16px 0 0;
+			margin: 8px 0 0;
 			padding: 12px;
+		}
+		.editor-post-url > .short-slugs .short-slugs-warning {
+			margin-top: 16px;
 		}
 	`;
 
@@ -48,7 +54,7 @@
 	function useSlugElements() {
 		const [ toggle, setToggle ] = useState( null );
 		const [ popover, setPopover ] = useState( null );
-		// Our own container, kept at the end of core's popover while it is open.
+		// Our own container, kept above the permalink while core's popover is open.
 		const [ host ] = useState( () => {
 			const node = document.createElement( 'div' );
 			node.className = 'short-slugs';
@@ -60,8 +66,18 @@
 				setToggle( document.querySelector( '.editor-post-url__panel-toggle' ) );
 
 				const form = document.querySelector( '.editor-post-url' );
-				if ( form && host.parentNode !== form ) {
-					form.appendChild( host );
+				if ( form ) {
+					// Older versions have the link without its wrapping paragraph.
+					const permalink =
+						form.querySelector( '.editor-post-url__permalink' ) ||
+						form.querySelector( '.editor-post-url__link' );
+					if ( ! permalink ) {
+						if ( host.parentNode !== form ) {
+							form.appendChild( host );
+						}
+					} else if ( host.nextSibling !== permalink ) {
+						permalink.parentNode.insertBefore( host, permalink );
+					}
 				}
 				setPopover( form ? host : null );
 			};
